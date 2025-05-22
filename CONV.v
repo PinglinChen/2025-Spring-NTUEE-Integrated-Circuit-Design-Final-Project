@@ -20,7 +20,8 @@ module  CONV(
 	output 			RREADY
 );
 
-reg [2:0] state;
+reg [3:0] state;
+reg       substate;
 reg [5:0] row;
 reg [5:0] col;
 reg [1:0] counter;
@@ -39,111 +40,180 @@ assign kernel[8] = 20'hEB885
 always @(posedge clk or negedge rst_n) begin
 	if (!rst_n) begin
 		state <= 0;
+		substate <= 0;
 		row <= 0;
 		col <= 0;
 		counter <= 0;
 	end else begin
 		case (state)
 			0 : begin
-				if (in_valid) begin
+				// control
+				if (!in_valid) begin
+					state <= 0;
+				end else if (mode == 0) begin
+					// 3x3 kernel
 					state <= 1;
-					if (mode == 0) begin
-						// 3x3 kernel
-					end else begin
-						// 5x5 kernel
-					end
+				end else begin
+					// 5x5 kernel
+					state <= 9;
 				end
 			end
 			1 : begin
+				// input
+				// (0, 0)
 				// read input[0]
+				// ================
+				// control
 				state <= 2;
 			end
 			2 : begin
+				// input
 				case (counter)
 					0 : begin
+						// (row+1, 0)
 						// read input[{row, col} + 64]
 					end
 					1 : begin
+						// (row+2, 0)
 						// read input[{row, col} + 128]
 					end
 					default: begin
 						
 					end
 				endcase
-
-				if (row == 0) begin
+				// ================
+				// control
+				if (counter == 0) begin
+					counter <= 1;
+					state <= 2;
+				end else if (row == 0) begin
+					counter <= 0;
 					state <= 3;
 				end else begin
+					counter <= 0;
 					state <= 4;
 				end
 			end
 			3 : begin
-				case (counter)
+				// input
+				case (substate)
 					0 : begin
+						// (0, col+1)
 						// read input[col + 1]
 					end
 					1 : begin
+						// (0, col+2)
 						// read input[col + 2]
 					end
 					default: begin
 						
 					end
 				endcase
-				if (counter == 1) begin
-					counter <= 0;
-					state <= 4;
-				end
+				// ================
+				// control
+				state <= 4;
 			end
 			4 : begin
-				case (counter)
+				// input
+				case (substate)
 					0 : begin
-						// read input[{row, col} + 65]
+						case (counter)
+							0 : begin
+								// (row+1, col+1)
+								// read input[{row, col} + 65]
+							end
+							1 : begin
+								// (row+2, col+1)
+								// read input[{row, col} + 129]
+							end
+						endcase
 					end
 					1 : begin
-						// read input[{row, col} + 66]
-					end
-					2 : begin
-						// read input[{row, col} + 129]
-					end
-					3 : begin
-						// read input[{row, col} + 130]
+						case (counter)
+							0 : begin
+								// (row+1, col+2)
+								// read input[{row, col} + 66]
+							end
+							1 : begin
+								// (row+2, col+2)
+								// read input[{row, col} + 130]
+							end
+						endcase
 					end
 					default: begin
 						
 					end
 				endcase
-				if (counter == 3) begin
+				// ================
+				// control
+				if (counter == 1) begin
+					counter <= 0;
+					state <= 5;
+				end else begin
+					counter <= 1;
+					state <= 4;
+				end
+			end
+			5 : begin
+				// output
+				case (substate)
+					0 : begin
+						case (counter)
+							0 : begin
+								// (row, col)
+								// output L0 [{row, col}]
+							end
+							1 : begin
+								// (row+1, col)
+								// output L0 [{row, col} + 64]
+							end
+						endcase
+					end
+					1 : begin
+						case (counter)
+							0 : begin
+								// (row, col+1)
+								// output L0 [{row, col} + 1]
+							end
+							1 : begin
+								// (row+1, col+1)
+								// output L0 [{row, col} + 65]
+							end
+						endcase
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				substate <= !substate;
+				if (counter == 0) begin
+					counter <= 1;
+					state <= 5;
+				end else if (substate == 0 & col != 62 & row == 0) begin
+					counter <= 0;
+					state <= 3;
+				end else if (substate == 0 & col != 62 & row != 0) begin
+					counter <= 0;
+					state <= 4;
+				end else if (substate == 1) begin
+					counter <= 0;
+					state <= 6;
+				end else begin
 					counter <= 0;
 					state <= 5;
 				end
 			end
-			5 : begin
-				case (counter)
-					0 : begin
-						// output L0 [{row, col}]
-					end
-					1 : begin
-						// output L0 [{row, col} + 1]
-					end
-					2 : begin
-						// output L0 [{row, col} + 64]
-					end
-					3 : begin
-						// output L0 [{row, col} + 65]
-					end
-					default: begin
-						
-					end
-				endcase
-				if (counter == 3) begin
-					counter <= 0;
-					state <= 6;
-				end
-			end
 			6 : begin
+				// output
 				// output L1 [{row[5:1], col[5:1]}]
+				// ================
+				// control
 				col <= col + 2;
-				if (col == 62) begin
+				if (col == 60) begin
+					state <= 5;
+				end else if (col == 62) begin
 					row <= row + 2;
 					state <= 2;
 				end else if (row == 0) begin
@@ -152,8 +222,187 @@ always @(posedge clk or negedge rst_n) begin
 					state <= 4;
 				end
 			end
+			9 : begin
+				// input
+				case (counter)
+					0 : begin
+						// (0, 0)
+						// read input[0]
+					end
+					1 : begin
+						// (0, 1)
+						// read input[1]
+					end
+					2 : begin
+						// (1, 0)
+						// read input[64]
+					end
+					3 : begin
+						// (1, 1)
+						// read input[65]
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				counter <= counter + 1;
+				if (counter != 3) begin
+					state <= 9;
+				end else begin
+					state <= 10;
+				end
+			end
+			10 : begin
+				// input
+				case (counter)
+					0 : begin
+						// (row+2, 0)
+						// read input[{row, col} + 128]
+					end
+					1 : begin
+						// (row+2, 1)
+						// read input[{row, col} + 129]
+					end
+					2 : begin
+						// (row+3, 0)
+						// read input[{row, col} + 192]
+					end
+					3 : begin
+						// (row+3, 1)
+						// read input[{row, col} + 193]
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				counter <= counter + 1;
+				if (counter != 3) begin
+					state <= 10;
+				end else if (row == 0) begin
+					state <= 11;
+				end else begin
+					state <= 12;
+				end
+			end
+			11 : begin
+				// input
+				case (counter)
+					0 : begin
+						// (0, col+2)
+						// read input[{row, col} + 2]
+					end
+					1 : begin
+						// (0, col+3)
+						// read input[{row, col} + 3]
+					end
+					2 : begin
+						// (1, col+2)
+						// read input[{row, col} + 66]
+					end
+					3 : begin
+						// (1, col+3)
+						// read input[{row, col} + 67]
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				counter <= counter + 1;
+				if (counter == 3) begin
+					state <= 12;
+				end else begin
+					state <= 11;
+				end
+			end
+			12 : begin
+				// input
+				case (counter)
+					0 : begin
+						// (row+2, col+2)
+						// read input[{row, col} + 130]
+					end
+					1 : begin
+						// (row+2, col+3)
+						// read input[{row, col} + 131]
+					end
+					2 : begin
+						// (row+3, col+2)
+						// read input[{row, col} + 194]
+					end
+					3 : begin
+						// (row+3, col+3)
+						// read input[{row, col} + 195]
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				counter <= counter + 1;
+				if (counter == 3) begin
+					state <= 13;
+				end else begin
+					state <= 12;
+				end
+			end
+			13 : begin
+				// output
+				case (counter)
+					0 : begin
+						// (row, col)
+						// output L0 [{row, col}]
+					end
+					1 : begin
+						// (row, col+1)
+						// output L0 [{row, col} + 1]
+					end
+					2 : begin
+						// (row+1, col)
+						// output L0 [{row, col} + 64]
+					end
+					3 : begin
+						// (row+1, col+1)
+						// output L0 [{row, col} + 65]
+					end
+					default: begin
+						
+					end
+				endcase
+				// ================
+				// control
+				counter <= counter + 1;
+				if (counter == 3) begin
+					state <= 14;
+				end else begin
+					state <= 13;
+				end
+			end
+			14 : begin
+				// output
+				// output L1 [{row[5:1], col[5:1]}]
+				// ================
+				// control
+				col <= col + 2;
+				if (col == 60) begin
+					state <= 13;
+				end else if (col == 62) begin
+					row <= row + 2;
+					state <= 10;
+				end else if (row == 0) begin
+					state <= 11;
+				end else begin
+					state <= 12;
+				end
+			end
 			default: begin
-				
+				state <= 0;
 			end
 		endcase
 	end
