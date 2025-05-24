@@ -30,17 +30,52 @@ reg [31:0] mult_reg_5x5_0[8:0];
 reg [31:0] mult_reg_5x5_1[8:0];
 reg [31:0] mult_reg_5x5_2[8:0];
 reg [31:0] mult_reg_5x5_3[8:0];
-wire [19:0] kernel[8:0];
+reg [13:0] araddr_reg;
+reg [7:0] arlen_reg;
+reg arvalid_reg;
+reg [31:0] read_data_reg;
+reg rready_reg;
+reg [13:0] awaddr_reg;
+reg [7:0] awlen_reg;
+reg awvalid_reg;
+reg [31:0] wdata_reg;
+reg wvalid_reg;
+reg out_valid_reg;
+//reg [3:0] temp;
+//reg [31:0] result;
 
-assign kernel[0] = 20'hABC2E
-assign kernel[1] = 20'hB52E2
-assign kernel[2] = 20'hAF5C4
-assign kernel[3] = 20'hE5518
-assign kernel[4] = 20'h71650
-assign kernel[5] = 20'hA938B
-assign kernel[6] = 20'h5251F
-assign kernel[7] = 20'h7DFC0
-assign kernel[8] = 20'hEB885
+wire [19:0] kernel[8:0];
+//wire [31:0] max_ab;
+//wire [31:0] max_cd;
+//wire [31:0] max_val;
+
+assign kernel[0] = 20'hABC2E;
+assign kernel[1] = 20'hB52E2;
+assign kernel[2] = 20'hAF5C4;
+assign kernel[3] = 20'hE5518;
+assign kernel[4] = 20'h71650;
+assign kernel[5] = 20'hA938B;
+assign kernel[6] = 20'h5251F;
+assign kernel[7] = 20'h7DFC0;
+assign kernel[8] = 20'hEB885;
+
+assign ARADDR  = araddr_reg;
+assign ARLEN   = arlen_reg;
+assign ARVALID = arvalid_reg;
+assign RREADY = rready_reg;
+assign AWADDR  = awaddr_reg;
+assign AWLEN   = awlen_reg;
+assign AWVALID = awvalid_reg;
+assign WDATA   = wdata_reg;
+assign WVALID  = wvalid_reg;
+assign out_valid = out_valid_reg;
+
+//assign max_ab = (temp[0] >= temp[1]) ? temp[0] : temp[1];
+//assign max_cd = (temp[2] >= temp[3]) ? temp[2] : temp[3];
+//assign max_val = (max_ab >= max_cd) ? max_ab : max_cd;
+
+parameter width = 6'd64;
+parameter signed [31:0] bias = 32'h00001310;
 
 always @(posedge clk or negedge rst_n) begin
 	if (!rst_n) begin
@@ -49,6 +84,7 @@ always @(posedge clk or negedge rst_n) begin
 		row <= 0;
 		col <= 0;
 		counter <= 0;
+		out_valid_reg <= 0;
 	end else begin
 		case (state)
 			0 : begin
@@ -67,355 +103,586 @@ always @(posedge clk or negedge rst_n) begin
 				// input
 				// (0, 0)
 				// read input[0]
+				if (!arvalid_reg && !rready_reg) begin
+        			arlen_reg   <= 8'd0;
+        			araddr_reg  <= (row * width) + col;
+        			arvalid_reg <= 1'b1;
+    			end
 				// ================
 				// control
-				state <= 2;
+    			if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+        			read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+        			state         <= 2;
+    			end
 			end
 			2 : begin
 				// input
-				case (counter)
-					0 : begin
-						// (row+1, 0)
-						// read input[{row, col} + 64]
-					end
-					1 : begin
-						// (row+2, 0)
-						// read input[{row, col} + 128]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (row+1, 0)
+							// read input[{row, col} + 64]
+							araddr_reg <= ((row * width) + col) + width;
+						end
+						1 : begin
+							// (row+2, 0)
+							// read input[{row, col} + 128]
+							araddr_reg <= ((row * width) + col) + (width << 1);
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+    			end
 				// ================
 				// control
-				if (row == 62) begin
-					counter <= 0;
-					state <= 4;
-				end else if (counter == 0) begin
-					counter <= 1;
-					state <= 2;
-				end else if (row == 0) begin
-					counter <= 0;
-					state <= 3;
-				end else begin
-					counter <= 0;
-					state <= 4;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					if (row == 62) begin
+						counter <= 0;
+						state <= 4;
+					end else if (counter == 0) begin
+						counter <= 1;
+						state <= 2;
+					end else if (row == 0) begin
+						counter <= 0;
+						state <= 3;
+					end else begin
+						counter <= 0;
+						state <= 4;
+					end
 				end
 			end
 			3 : begin
 				// input
-				case (substate)
-					0 : begin
-						// (0, col+1)
-						// read input[col + 1]
-					end
-					1 : begin
-						// (0, col+2)
-						// read input[col + 2]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (substate)
+						0 : begin
+							// (0, col+1)
+							// read input[col + 1]
+							araddr_reg <= (row * width) + col + 1;
+						end
+						1 : begin
+							// (0, col+2)
+							// read input[col + 2]
+							araddr_reg <= (row * width) + col + 2;
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				state <= 4;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+					state <= 4;
+				end
 			end
 			4 : begin
 				// input
-				case (substate)
-					0 : begin
-						case (counter)
-							0 : begin
-								// (row+1, col+1)
-								// read input[{row, col} + 65]
-							end
-							1 : begin
-								// (row+2, col+1)
-								// read input[{row, col} + 129]
-							end
-						endcase
-					end
-					1 : begin
-						case (counter)
-							0 : begin
-								// (row+1, col+2)
-								// read input[{row, col} + 66]
-							end
-							1 : begin
-								// (row+2, col+2)
-								// read input[{row, col} + 130]
-							end
-						endcase
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (substate)
+						0 : begin
+							case (counter)
+								0 : begin
+									// (row+1, col+1)
+									// read input[{row, col} + 65]
+									araddr_reg <= (row * width) + col + 65;
+								end
+								1 : begin
+									// (row+2, col+1)
+									// read input[{row, col} + 129]
+									araddr_reg <= (row * width) + col + 129;
+								end
+							endcase
+						end
+						1 : begin
+							case (counter)
+								0 : begin
+									// (row+1, col+2)
+									// read input[{row, col} + 66]
+									araddr_reg <= (row * width) + col + 66;
+								end
+								1 : begin
+									// (row+2, col+2)
+									// read input[{row, col} + 130]
+									araddr_reg <= (row * width) + col + 130;
+								end
+							endcase
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							ARVALID <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				if (counter == 1) begin
-					counter <= 0;
-					state <= 5;
-				end else if (row == 62) begin
-					counter <= 0;
-					state <= 5;
-				end else begin
-					counter <= 1;
-					state <= 4;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					if (counter == 1) begin
+						counter <= 0;
+						state <= 5;
+					end else if (row == 62) begin
+						counter <= 0;
+						state <= 5;
+					end else begin
+						counter <= 1;
+						state <= 4;
+					end
 				end
 			end
 			5 : begin
 				// output
-				case (substate)
-					0 : begin
-						case (counter)
-							0 : begin
-								// (row, col)
-								// output L0 [{row, col}]
-							end
-							1 : begin
-								// (row+1, col)
-								// output L0 [{row, col} + 64]
-							end
-						endcase
-					end
-					1 : begin
-						case (counter)
-							0 : begin
-								// (row, col+1)
-								// output L0 [{row, col} + 1]
-							end
-							1 : begin
-								// (row+1, col+1)
-								// output L0 [{row, col} + 65]
-							end
-						endcase
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!awvalid_reg && !wvalid_reg) begin
+					awlen_reg <= 8'd0;
+					case (substate)
+						0 : begin
+							case (counter)
+								0 : begin
+									// (row, col)
+									// output L0 [{row, col}]
+									awaddr_reg <= (row * width) + col;
+								end
+								1 : begin
+									// (row+1, col)
+									// output L0 [{row, col} + 64]
+									awaddr_reg <= (row * width) + col + width;
+								end
+							endcase
+						end
+						1 : begin
+							case (counter)
+								0 : begin
+									// (row, col+1)
+									// output L0 [{row, col} + 1]
+									awaddr_reg <= (row * width) + col + 1;
+								end
+								1 : begin
+									// (row+1, col+1)
+									// output L0 [{row, col} + 65]
+									awaddr_reg <= (row * width) + col + width + 1;
+								end
+							endcase
+						end
+						default: begin
+							awaddr_reg <= 0;
+							awlen_reg <= 8'd0;
+							awvalid_reg <= 0;
+						end
+					endcase
+					//result <= (!count) ? mult_reg_3x3[0] * kernel[0] + mult_reg_3x3[1] * kernel[1] + mult_reg_3x3[2] * kernel[2] + 
+					//		   			  mult_reg_3x3[3] * kernel[3] + mult_reg_3x3[4] * kernel[4] + mult_reg_3x3[5] * kernel[5] + 
+					//		   			  mult_reg_3x3[6] * kernel[6] + mult_reg_3x3[7] * kernel[7] + mult_reg_3x3[8] * kernel[8] :
+					//					  mult_reg_3x3[3] * kernel[0] + mult_reg_3x3[4] * kernel[1] + mult_reg_3x3[5] * kernel[2] + 
+					//		   			  mult_reg_3x3[6] * kernel[3] + mult_reg_3x3[7] * kernel[4] + mult_reg_3x3[8] * kernel[5] + 
+					//		   			  mult_reg_3x3[9] * kernel[6] + mult_reg_3x3[10] * kernel[7] + mult_reg_3x3[11] * kernel[8];
+					awvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				if (counter == 0) begin
-					counter <= 1;
-					state <= 5;
-				end else if (substate == 1) begin
-					counter <= 0;
-					state <= 6;
-				end else if (col == 62) begin
-					counter <= 0;
-					state <= 5;
-				end else if (row == 0) begin
-					counter <= 0;
-					state <= 3;
-				end else begin
-					counter <= 0;
-					state <= 4;
-				end
-				if (counter == 1) begin
-					substate <= !substate;
+				if (AWREADY && awvalid_reg) begin
+        			awvalid_reg <= 1'b0;
+					wvalid_reg  <= 1'b1;
+					//temp[2 * count + substate] <= ((result + bias) > 0) ? result + bias : 0;
+					//wdata_reg <= ((result + bias) > 0) ? result + bias : 0;
+    			end
+
+				if (WREADY && wvalid_reg) begin
+        			wvalid_reg <= 1'b0;
+					out_valid_reg <= 1'b1;
+
+					if (counter == 0) begin
+						counter <= 1;
+						state <= 5;
+					end else if (substate == 1) begin
+						counter <= 0;
+						state <= 6;
+					end else if (col == 62) begin
+						counter <= 0;
+						state <= 5;
+					end else if (row == 0) begin
+						counter <= 0;
+						state <= 3;
+					end else begin
+						counter <= 0;
+						state <= 4;
+					end
+					if (counter == 1) begin
+						substate <= !substate;
+					end
 				end
 			end
 			6 : begin
 				// output
 				// output L1 [{row[5:1], col[5:1]}]
+				if (!awvalid_reg && !wvalid_reg) begin
+					awlen_reg <= 8'd0;
+					awaddr_reg <= ((row >> 1) * 32) + (col >> 1);
+					//wdata_reg <= max_val;
+					awvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				col <= col + 2;
-				if (col == 62 & row == 62) begin
-					row <= row + 2;
-					state <= 0;
-				end else if (col == 62) begin
-					row <= row + 2;
-					state <= 2;
-				end else if (row == 0) begin
-					state <= 3;
-				end else begin
-					state <= 4;
+				if (AWREADY && awvalid_reg) begin
+        			awvalid_reg <= 1'b0;
+					wvalid_reg  <= 1'b1;
+    			end
+
+				if (WREADY && wvalid_reg) begin
+        			wvalid_reg <= 1'b0;
+					out_valid_reg <= 1'b1;
+
+					col <= col + 2;
+					if (col == 62 && row == 62) begin
+						row <= row + 2;
+						state <= 0;
+					end else if (col == 62) begin
+						row <= row + 2;
+						state <= 2;
+					end else if (row == 0) begin
+						state <= 3;
+					end else begin
+						state <= 4;
+					end
 				end
 			end
 			9 : begin
 				// input
-				case (counter)
-					0 : begin
-						// (0, 0)
-						// read input[0]
-					end
-					1 : begin
-						// (0, 1)
-						// read input[1]
-					end
-					2 : begin
-						// (1, 0)
-						// read input[64]
-					end
-					3 : begin
-						// (1, 1)
-						// read input[65]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (0, 0)
+							// read input[0]
+							araddr_reg <= 0;
+						end
+						1 : begin
+							// (0, 1)
+							// read input[1]
+							araddr_reg <= 1;
+						end
+						2 : begin
+							// (1, 0)
+							// read input[64]
+							araddr_reg <= width;
+						end
+						3 : begin
+							// (1, 1)
+							// read input[65]
+							araddr_reg <= width + 1;
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				counter <= counter + 1;
-				if (counter == 3) begin
-					state <= 10;
-				end else begin
-					state <= 9;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					counter <= counter + 1;
+					if (counter == 3) begin
+						state <= 10;
+					end else begin
+						state <= 9;
+					end
 				end
 			end
 			10 : begin
 				// input
-				case (counter)
-					0 : begin
-						// (row+2, 0)
-						// read input[{row, col} + 128]
-					end
-					1 : begin
-						// (row+2, 1)
-						// read input[{row, col} + 129]
-					end
-					2 : begin
-						// (row+3, 0)
-						// read input[{row, col} + 192]
-					end
-					3 : begin
-						// (row+3, 1)
-						// read input[{row, col} + 193]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (row+2, 0)
+							// read input[{row, col} + 128]
+							araddr_reg <= (row * width) + col + (width << 1);
+						end
+						1 : begin
+							// (row+2, 1)
+							// read input[{row, col} + 129]
+							araddr_reg <= (row * width) + col + (width << 1) + 1;
+						end
+						2 : begin
+							// (row+3, 0)
+							// read input[{row, col} + 192]
+							araddr_reg <= (row * width) + col + (width * 3);
+						end
+						3 : begin
+							// (row+3, 1)
+							// read input[{row, col} + 193]
+							araddr_reg <= (row * width) + col + (width * 3) + 1;
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				counter <= counter + 1;
-				if (counter != 3) begin
-					state <= 10;
-				end else if (row == 0) begin
-					state <= 11;
-				end else begin
-					state <= 12;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					counter <= counter + 1;
+					if (counter != 3) begin
+						state <= 10;
+					end else if (row == 0) begin
+						state <= 11;
+					end else begin
+						state <= 12;
+					end
 				end
 			end
 			11 : begin
 				// input
-				case (counter)
-					0 : begin
-						// (0, col+2)
-						// read input[{row, col} + 2]
-					end
-					1 : begin
-						// (0, col+3)
-						// read input[{row, col} + 3]
-					end
-					2 : begin
-						// (1, col+2)
-						// read input[{row, col} + 66]
-					end
-					3 : begin
-						// (1, col+3)
-						// read input[{row, col} + 67]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (0, col+2)
+							// read input[{row, col} + 2]
+							araddr_reg <= (row * width) + col + 2;
+						end
+						1 : begin
+							// (0, col+3)
+							// read input[{row, col} + 3]
+							araddr_reg <= (row * width) + col + 3;
+						end
+						2 : begin
+							// (1, col+2)
+							// read input[{row, col} + 66]
+							araddr_reg <= (row * width) + col + 66;
+						end
+						3 : begin
+							// (1, col+3)
+							// read input[{row, col} + 67]
+							araddr_reg <= (row * width) + col + 67;
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				counter <= counter + 1;
-				if (counter == 3) begin
-					state <= 12;
-				end else begin
-					state <= 11;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					counter <= counter + 1;
+					if (counter == 3) begin
+						state <= 12;
+					end else begin
+						state <= 11;
+					end
 				end
 			end
 			12 : begin
 				// input
-				case (counter)
-					0 : begin
-						// (row+2, col+2)
-						// read input[{row, col} + 130]
-					end
-					1 : begin
-						// (row+2, col+3)
-						// read input[{row, col} + 131]
-					end
-					2 : begin
-						// (row+3, col+2)
-						// read input[{row, col} + 194]
-					end
-					3 : begin
-						// (row+3, col+3)
-						// read input[{row, col} + 195]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!arvalid_reg && !rready_reg) begin
+					arlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (row+2, col+2)
+							// read input[{row, col} + 130]
+							araddr_reg <= (row * width) + col + 130;
+						end
+						1 : begin
+							// (row+2, col+3)
+							// read input[{row, col} + 131]
+							araddr_reg <= (row * width) + col + 131;
+						end
+						2 : begin
+							// (row+3, col+2)
+							// read input[{row, col} + 194]'
+							araddr_reg <= (row * width) + col + 194;
+						end
+						3 : begin
+							// (row+3, col+3)
+							// read input[{row, col} + 195]
+							araddr_reg <= (row * width) + col + 195;
+						end
+						default: begin
+							araddr_reg <= 0;
+							arlen_reg <= 8'd0;
+							arvalid_reg <= 0;
+						end
+					endcase
+					arvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				counter <= counter + 1;
-				if (counter == 3) begin
-					state <= 13;
-				end else begin
-					state <= 12;
+				if (ARREADY && arvalid_reg) begin
+        			arvalid_reg <= 1'b0;
+					rready_reg  <= 1'b1;
+    			end
+
+				if (RVALID && rready_reg) begin
+					read_data_reg <= RDATA;
+        			rready_reg    <= 1'b0;
+
+					counter <= counter + 1;
+					if (counter == 3) begin
+						state <= 13;
+					end else begin
+						state <= 12;
+					end
 				end
 			end
 			13 : begin
 				// output
-				case (counter)
-					0 : begin
-						// (row, col)
-						// output L0 [{row, col}]
-					end
-					1 : begin
-						// (row, col+1)
-						// output L0 [{row, col} + 1]
-					end
-					2 : begin
-						// (row+1, col)
-						// output L0 [{row, col} + 64]
-					end
-					3 : begin
-						// (row+1, col+1)
-						// output L0 [{row, col} + 65]
-					end
-					default: begin
-						
-					end
-				endcase
+				if (!awvalid_reg && !wvalid_reg) begin
+					awlen_reg <= 8'd0;
+					case (counter)
+						0 : begin
+							// (row, col)
+							// output L0 [{row, col}]
+							awaddr_reg <= (row * width) + col;
+						end
+						1 : begin
+							// (row, col+1)
+							// output L0 [{row, col} + 1]
+							awaddr_reg <= (row * width) + col + 1;
+						end
+						2 : begin
+							// (row+1, col)
+							// output L0 [{row, col} + 64]
+							awaddr_reg <= (row * width) + col + width;
+						end
+						3 : begin
+							// (row+1, col+1)
+							// output L0 [{row, col} + 65]
+							awaddr_reg <= (row * width) + col + width + 1;
+						end
+						default: begin
+							awaddr_reg <= 0;
+							awlen_reg <= 8'd0;
+							awvalid_reg <= 0;
+						end
+					endcase
+					//result <= ;
+					awvalid_reg <= 1'b1;
+				end
 				// ================
 				// control
-				counter <= counter + 1;
-				if (counter == 3) begin
-					state <= 14;
-				end else begin
-					state <= 13;
+				if (AWREADY && awvalid_reg) begin
+        			awvalid_reg <= 1'b0;
+					wvalid_reg  <= 1'b1;
+					//wdata_reg <= ((result + bias) > 0) ? result + bias : 0;
+    			end
+
+				if (WREADY && wvalid_reg) begin
+        			wvalid_reg <= 1'b0;
+					out_valid_reg <= 1'b1;
+
+					counter <= counter + 1;
+					if (counter == 3) begin
+						state <= 14;
+					end else begin
+						state <= 13;
+					end
 				end
 			end
 			14 : begin
 				// output
 				// output L1 [{row[5:1], col[5:1]}]
+				if (!awvalid_reg && !wvalid_reg) begin
+					awlen_reg <= 8'd0;
+					awaddr_reg <= ((row >> 1) * 32) + (col >> 1);
+					//wdata_reg <= result;
+					awvalid_reg <= 1'b1;
+				end 
 				// ================
 				// control
-				col <= col + 2;
-				if (col == 62 && row == 62) begin
-					row <= row + 2;
-					state <= 0;
-				end else if (col == 60 || row == 62) begin
-					state <= 13;
-				end else if (col == 62) begin
-					row <= row + 2;
-					state <= 10;
-				end else if (row == 0) begin
-					state <= 11;
-				end else begin
-					state <= 12;
+				if (AWREADY && awvalid_reg) begin
+        			awvalid_reg <= 1'b0;
+					wvalid_reg  <= 1'b1;
+    			end
+
+				if (WREADY && wvalid_reg) begin
+        			wvalid_reg <= 1'b0;
+					out_valid_reg <= 1'b1;
+
+					col <= col + 2;
+					if (col == 62 && row == 62) begin
+						row <= row + 2;
+						state <= 0;
+					end else if (col == 60 || row == 62) begin
+						state <= 13;
+					end else if (col == 62) begin
+						row <= row + 2;
+						state <= 10;
+					end else if (row == 0) begin
+						state <= 11;
+					end else begin
+						state <= 12;
+					end
 				end
 			end
 			default: begin
