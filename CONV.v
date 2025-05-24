@@ -25,6 +25,11 @@ reg       substate;
 reg [5:0] row;
 reg [5:0] col;
 reg [1:0] counter;
+reg [31:0] mult_reg_3x3[11:0];
+reg [31:0] mult_reg_5x5_0[8:0];
+reg [31:0] mult_reg_5x5_1[8:0];
+reg [31:0] mult_reg_5x5_2[8:0];
+reg [31:0] mult_reg_5x5_3[8:0];
 wire [19:0] kernel[8:0];
 
 assign kernel[0] = 20'hABC2E
@@ -83,7 +88,10 @@ always @(posedge clk or negedge rst_n) begin
 				endcase
 				// ================
 				// control
-				if (counter == 0) begin
+				if (row == 62) begin
+					counter <= 0;
+					state <= 4;
+				end else if (counter == 0) begin
 					counter <= 1;
 					state <= 2;
 				end else if (row == 0) begin
@@ -149,6 +157,9 @@ always @(posedge clk or negedge rst_n) begin
 				if (counter == 1) begin
 					counter <= 0;
 					state <= 5;
+				end else if (row == 62) begin
+					counter <= 0;
+					state <= 5;
 				end else begin
 					counter <= 1;
 					state <= 4;
@@ -187,22 +198,24 @@ always @(posedge clk or negedge rst_n) begin
 				endcase
 				// ================
 				// control
-				substate <= !substate;
 				if (counter == 0) begin
 					counter <= 1;
 					state <= 5;
-				end else if (substate == 0 & col != 62 & row == 0) begin
-					counter <= 0;
-					state <= 3;
-				end else if (substate == 0 & col != 62 & row != 0) begin
-					counter <= 0;
-					state <= 4;
 				end else if (substate == 1) begin
 					counter <= 0;
 					state <= 6;
-				end else begin
+				end else if (col == 62) begin
 					counter <= 0;
 					state <= 5;
+				end else if (row == 0) begin
+					counter <= 0;
+					state <= 3;
+				end else begin
+					counter <= 0;
+					state <= 4;
+				end
+				if (counter == 1) begin
+					substate <= !substate;
 				end
 			end
 			6 : begin
@@ -211,8 +224,9 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				col <= col + 2;
-				if (col == 60) begin
-					state <= 5;
+				if (col == 62 & row == 62) begin
+					row <= row + 2;
+					state <= 0;
 				end else if (col == 62) begin
 					row <= row + 2;
 					state <= 2;
@@ -248,10 +262,10 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				counter <= counter + 1;
-				if (counter != 3) begin
-					state <= 9;
-				end else begin
+				if (counter == 3) begin
 					state <= 10;
+				end else begin
+					state <= 9;
 				end
 			end
 			10 : begin
@@ -390,7 +404,10 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				col <= col + 2;
-				if (col == 60) begin
+				if (col == 62 && row == 62) begin
+					row <= row + 2;
+					state <= 0;
+				end else if (col == 60 || row == 62) begin
 					state <= 13;
 				end else if (col == 62) begin
 					row <= row + 2;
