@@ -20,29 +20,6 @@ module  CONV(
 	output 			RREADY
 );
 
-// output
-reg        out_valid_reg;
-reg [13:0] awaddr_reg;
-reg [7:0]  awlen_reg;
-reg        awvalid_reg;
-reg [31:0] wdata_reg;
-reg        wvalid_reg;
-reg [13:0] araddr_reg;
-reg [7:0]  arlen_reg;
-reg        arvalid_reg;
-reg        rready_reg;
-
-assign out_valid = out_valid_reg;
-assign AWADDR    = awaddr_reg;
-assign AWLEN     = awlen_reg;
-assign AWVALID   = awvalid_reg;
-assign WDATA     = wdata_reg;
-assign WVALID    = wvalid_reg;
-assign ARADDR    = araddr_reg;
-assign ARLEN     = arlen_reg;
-assign ARVALID   = arvalid_reg;
-assign RREADY    = rready_reg;
-
 // control
 reg [3:0] state;
 reg       substate;
@@ -51,12 +28,12 @@ reg [5:0] col;
 reg [1:0] counter;
 integer   i;
 
+// =============================================================================================================================
 // memory
-reg [31:0] memory_3x3[127:0];
-reg [15:0] memory_5x5_0[63:0];
-reg [15:0] memory_5x5_1[63:0];
-reg [15:0] memory_5x5_2[63:0];
-reg [15:0] memory_5x5_3[63:0];
+reg [15:0] memory_0[63:0];
+reg [15:0] memory_1[63:0];
+reg [15:0] memory_2[63:0];
+reg [15:0] memory_3[63:0];
 reg signed [31:0] temp;
 
 // multiply
@@ -65,10 +42,9 @@ reg  signed [15:0] mult_reg_5x5_0[8:0];
 reg  signed [15:0] mult_reg_5x5_1[8:0];
 reg  signed [15:0] mult_reg_5x5_2[8:0];
 reg  signed [15:0] mult_reg_5x5_3[8:0];
-wire signed [35:0] mult_res[8:0];
 wire signed [31:0] result;
 wire signed [19:0] kernel[8:0];
-parameter signed [31:0] bias = 16'h1310;
+parameter signed [15:0] bias = 16'h1310;
 
 assign kernel[0] = 20'hABC2E;
 assign kernel[1] = 20'hB52E2;
@@ -80,35 +56,50 @@ assign kernel[6] = 20'h5251F;
 assign kernel[7] = 20'h7DFC0;
 assign kernel[8] = 20'hEB885;
 
-assign result = (state <= 8) ? ((counter == 0) ? kernel[0] * mult_reg_3x3[0] + kernel[1] * mult_reg_3x3[1]  + kernel[2] * mult_reg_3x3[2]
-			                   + kernel[3] * mult_reg_3x3[3] + kernel[4] * mult_reg_3x3[4]  + kernel[5] * mult_reg_3x3[5]
-			                   + kernel[6] * mult_reg_3x3[6] + kernel[7] * mult_reg_3x3[7]  + kernel[8] * mult_reg_3x3[8]  + bias :
-			                     kernel[0] * mult_reg_3x3[3] + kernel[1] * mult_reg_3x3[4]  + kernel[2] * mult_reg_3x3[5]
-			                   + kernel[3] * mult_reg_3x3[6] + kernel[4] * mult_reg_3x3[7]  + kernel[5] * mult_reg_3x3[8]
-						       + kernel[6] * mult_reg_3x3[9] + kernel[7] * mult_reg_3x3[10] + kernel[8] * mult_reg_3x3[11] + bias) :
-							   (counter == 0) ? kernel[0] * mult_reg_5x5_0[0] + kernel[1] * mult_reg_5x5_0[1]  + kernel[2] * mult_reg_5x5_0[2]
-			                   + kernel[3] * mult_reg_5x5_0[3] + kernel[4] * mult_reg_5x5_0[4]  + kernel[5] * mult_reg_5x5_0[5]
-			                   + kernel[6] * mult_reg_5x5_0[6] + kernel[7] * mult_reg_5x5_0[7]  + kernel[8] * mult_reg_5x5_0[8]  + bias :
-							    (counter == 1) ? kernel[0] * mult_reg_5x5_1[0] + kernel[1] * mult_reg_5x5_1[1]  + kernel[2] * mult_reg_5x5_1[2]
-			                   + kernel[3] * mult_reg_5x5_1[3] + kernel[4] * mult_reg_5x5_1[4]  + kernel[5] * mult_reg_5x5_1[5]
-			                   + kernel[6] * mult_reg_5x5_1[6] + kernel[7] * mult_reg_5x5_1[7]  + kernel[8] * mult_reg_5x5_1[8]  + bias :
-							    (counter == 2) ? kernel[0] * mult_reg_5x5_2[0] + kernel[1] * mult_reg_5x5_2[1]  + kernel[2] * mult_reg_5x5_2[2]
-			                   + kernel[3] * mult_reg_5x5_2[3] + kernel[4] * mult_reg_5x5_2[4]  + kernel[5] * mult_reg_5x5_2[5]
-			                   + kernel[6] * mult_reg_5x5_2[6] + kernel[7] * mult_reg_5x5_2[7]  + kernel[8] * mult_reg_5x5_2[8]  + bias :
-							     kernel[0] * mult_reg_5x5_3[0] + kernel[1] * mult_reg_5x5_3[1]  + kernel[2] * mult_reg_5x5_3[2]
-			                   + kernel[3] * mult_reg_5x5_3[3] + kernel[4] * mult_reg_5x5_3[4]  + kernel[5] * mult_reg_5x5_3[5]
-			                   + kernel[6] * mult_reg_5x5_3[6] + kernel[7] * mult_reg_5x5_3[7]  + kernel[8] * mult_reg_5x5_3[8]  + bias;			     
+assign result = (state <= 8) ? ((counter == 0) ? kernel[0] * mult_reg_3x3[0]   + kernel[1] * mult_reg_3x3[1]   + kernel[2] * mult_reg_3x3[2]
+			                                   + kernel[3] * mult_reg_3x3[3]   + kernel[4] * mult_reg_3x3[4]   + kernel[5] * mult_reg_3x3[5]
+			                                   + kernel[6] * mult_reg_3x3[6]   + kernel[7] * mult_reg_3x3[7]   + kernel[8] * mult_reg_3x3[8]  + bias :
+			                                     kernel[0] * mult_reg_3x3[3]   + kernel[1] * mult_reg_3x3[4]   + kernel[2] * mult_reg_3x3[5]
+			                                   + kernel[3] * mult_reg_3x3[6]   + kernel[4] * mult_reg_3x3[7]   + kernel[5] * mult_reg_3x3[8]
+						                       + kernel[6] * mult_reg_3x3[9]   + kernel[7] * mult_reg_3x3[10]  + kernel[8] * mult_reg_3x3[11] + bias) :
+							    (counter == 0) ? kernel[0] * mult_reg_5x5_0[0] + kernel[1] * mult_reg_5x5_0[1] + kernel[2] * mult_reg_5x5_0[2]
+			                                   + kernel[3] * mult_reg_5x5_0[3] + kernel[4] * mult_reg_5x5_0[4] + kernel[5] * mult_reg_5x5_0[5]
+			                                   + kernel[6] * mult_reg_5x5_0[6] + kernel[7] * mult_reg_5x5_0[7] + kernel[8] * mult_reg_5x5_0[8] + bias :
+							    (counter == 1) ? kernel[0] * mult_reg_5x5_1[0] + kernel[1] * mult_reg_5x5_1[1] + kernel[2] * mult_reg_5x5_1[2]
+			                                   + kernel[3] * mult_reg_5x5_1[3] + kernel[4] * mult_reg_5x5_1[4] + kernel[5] * mult_reg_5x5_1[5]
+			                                   + kernel[6] * mult_reg_5x5_1[6] + kernel[7] * mult_reg_5x5_1[7] + kernel[8] * mult_reg_5x5_1[8] + bias :
+							    (counter == 2) ? kernel[0] * mult_reg_5x5_2[0] + kernel[1] * mult_reg_5x5_2[1] + kernel[2] * mult_reg_5x5_2[2]
+			                                   + kernel[3] * mult_reg_5x5_2[3] + kernel[4] * mult_reg_5x5_2[4] + kernel[5] * mult_reg_5x5_2[5]
+			                                   + kernel[6] * mult_reg_5x5_2[6] + kernel[7] * mult_reg_5x5_2[7] + kernel[8] * mult_reg_5x5_2[8] + bias :
+							                     kernel[0] * mult_reg_5x5_3[0] + kernel[1] * mult_reg_5x5_3[1] + kernel[2] * mult_reg_5x5_3[2]
+			                                   + kernel[3] * mult_reg_5x5_3[3] + kernel[4] * mult_reg_5x5_3[4] + kernel[5] * mult_reg_5x5_3[5]
+			                                   + kernel[6] * mult_reg_5x5_3[6] + kernel[7] * mult_reg_5x5_3[7] + kernel[8] * mult_reg_5x5_3[8] + bias;
+
+// output
+reg [13:0] awaddr_reg;
+reg        awvalid_reg;
+reg        wvalid_reg;
+reg [13:0] araddr_reg;
+reg        arvalid_reg;
+reg        rready_reg;
+
+assign out_valid = (state == 15) ? 1 : 0;
+assign AWADDR    = awaddr_reg;
+assign AWLEN     = 0;
+assign AWVALID   = awvalid_reg;
+assign WDATA     = (state == 5 || state == 13) ? ((result > 0) ? result : 0) : temp;
+assign WVALID    = wvalid_reg;
+assign ARADDR    = araddr_reg;
+assign ARLEN     = 0;
+assign ARVALID   = arvalid_reg;
+assign RREADY    = rready_reg;
 
 always @(posedge clk or negedge rst_n) begin
 	if (!rst_n) begin
-		out_valid_reg <= 0;
 		awaddr_reg    <= 0;
-		awlen_reg     <= 0;
 		awvalid_reg   <= 0;
-		wdata_reg     <= 0;
 		wvalid_reg    <= 0;
 		araddr_reg    <= 0;
-		arlen_reg     <= 0;
 		arvalid_reg   <= 0;
 		rready_reg    <= 0;
 		state         <= 0;
@@ -120,9 +111,9 @@ always @(posedge clk or negedge rst_n) begin
 		for (i = 0; i < 12; i = i + 1) begin
 			mult_reg_3x3[i] <= 0;
 		end
-		for (i = 0; i < 128; i = i + 1) begin
-			memory_3x3[i] <= 0;
-		end
+		// for (i = 0; i < 128; i = i + 1) begin
+		// 	memory_3x3[i] <= 0;
+		// end
 		for (i = 0; i <= 8; i = i + 1) begin
 			mult_reg_5x5_0[i] <= 0;
 			mult_reg_5x5_1[i] <= 0;
@@ -130,10 +121,10 @@ always @(posedge clk or negedge rst_n) begin
 			mult_reg_5x5_3[i] <= 0;
 		end
 		for (i = 0; i < 64; i = i + 1) begin
-			memory_5x5_0[i] <= 0;
-			memory_5x5_1[i] <= 0;
-			memory_5x5_2[i] <= 0;
-			memory_5x5_3[i] <= 0;
+			memory_0[i] <= 0;
+			memory_1[i] <= 0;
+			memory_2[i] <= 0;
+			memory_3[i] <= 0;
 		end
 	end else begin
 		case (state)
@@ -145,18 +136,15 @@ always @(posedge clk or negedge rst_n) begin
 				end else if (mode == 0) begin
 					// 3x3 kernel
 					state <= 1;
-					// rready_reg <= 0;
 				end else begin
 					// 5x5 kernel
 					state <= 9;
-					// rready_reg <= 0;
 				end
 			end
 			1 : begin
 				// input
 				// (0, 0)
 				if (!ARVALID && !RREADY) begin
-        			arlen_reg   <= 8'd0;
         			araddr_reg  <= {row, col};
         			arvalid_reg <= 1'b1;
     			end
@@ -171,12 +159,13 @@ always @(posedge clk or negedge rst_n) begin
         			mult_reg_3x3[4] <= RDATA[31:16];
         			rready_reg      <= 1'b0;
         			state           <= 2;
-    			end
+				end else begin
+					state <= 1;
+				end
 			end
 			2 : begin
 				// input
 				if (!ARVALID && !RREADY) begin
-					arlen_reg <= 8'd0;
 					case (counter)
 						0 : begin
 							// (row+1, 0)
@@ -202,11 +191,11 @@ always @(posedge clk or negedge rst_n) begin
 				if (RVALID && RREADY) begin
 					if (!counter) begin
 						mult_reg_3x3[7] <= RDATA[31:16];
-						memory_3x3[0]   <= RDATA[31:16];
+						memory_0[0]     <= RDATA[31:16];
 					end
 					else begin
 						mult_reg_3x3[10] <= RDATA[31:16];
-						memory_3x3[64]   <= RDATA[31:16];
+						memory_1[0]      <= RDATA[31:16];
 					end
         			rready_reg <= 0;
 					if (row == 62) begin
@@ -222,12 +211,13 @@ always @(posedge clk or negedge rst_n) begin
 						counter <= 0;
 						state   <= 4;
 					end
+				end else begin
+					state <= 2;
 				end
 			end
 			3 : begin
 				// input
 				if (!ARVALID && !RREADY) begin
-					arlen_reg <= 8'd0;
 					case (substate)
 						0 : begin
 							// (0, col+1)
@@ -254,12 +244,13 @@ always @(posedge clk or negedge rst_n) begin
 					mult_reg_3x3[5] <= RDATA[31:16];
         			rready_reg      <= 0;
 					state           <= 4;
+				end else begin
+					state <= 3;
 				end
 			end
 			4 : begin
 				// input
 				if (!ARVALID && !RREADY) begin
-					arlen_reg <= 8'd0;
 					case (substate)
 						0 : begin
 							case (counter)
@@ -287,7 +278,6 @@ always @(posedge clk or negedge rst_n) begin
 						end
 						default: begin
 							araddr_reg <= 0;
-							arlen_reg <= 0;
 							arvalid_reg <= 0;
 						end
 					endcase
@@ -304,17 +294,17 @@ always @(posedge clk or negedge rst_n) begin
 					if (!counter) begin
 						mult_reg_3x3[8] <= RDATA[31:16];
 						if (!substate) begin
-							memory_3x3[col + 1] <= RDATA[31:16];
+							memory_0[col + 1] <= RDATA[31:16];
 						end else begin
-							memory_3x3[col + 2] <= RDATA[31:16];
+							memory_0[col + 2] <= RDATA[31:16];
 						end
 					end
 					else begin
 						mult_reg_3x3[11] <= RDATA[31:16];
 						if (!substate) begin
-							memory_3x3[col + 65] <= RDATA[31:16];
+							memory_1[col + 1] <= RDATA[31:16];
 						end else begin
-							memory_3x3[col + 66] <= RDATA[31:16];
+							memory_1[col + 2] <= RDATA[31:16];
 						end
 					end
         			rready_reg <= 0;
@@ -328,12 +318,13 @@ always @(posedge clk or negedge rst_n) begin
 						counter <= 1;
 						state   <= 4;
 					end
+				end else begin
+					state <= 4;
 				end
 			end
 			5 : begin
 				// output
 				if (!AWVALID && !WVALID) begin
-					awlen_reg <= 0;
 					case (substate)
 						0 : begin
 							case (counter)
@@ -343,7 +334,7 @@ always @(posedge clk or negedge rst_n) begin
 								end
 								1 : begin
 									// (row+1, col)
-									awaddr_reg <= {row, col} + 64 + 4096;
+									awaddr_reg <= {row, col} + 4160;
 								end
 							endcase							
 						end
@@ -351,23 +342,21 @@ always @(posedge clk or negedge rst_n) begin
 							case (counter)
 								0 : begin
 									// (row, col+1)
-									awaddr_reg <= {row, col} + 1 + 4096;
+									awaddr_reg <= {row, col} + 4097;
 								end
 								1 : begin
 									// (row+1, col+1)
-									awaddr_reg <= {row, col} + 65 + 4096;
+									awaddr_reg <= {row, col} + 4161;
 								end
 							endcase
 						end
 						default: begin
 							awaddr_reg <= 0;
-							awlen_reg <= 0;
 							awvalid_reg <= 0;
 						end
 					endcase
 					awvalid_reg <= 1;
 					if (result > temp) temp <= result;
-					wdata_reg <= (result > 0) ? result : 0;
 				end
 				// ================
 				// control
@@ -389,11 +378,11 @@ always @(posedge clk or negedge rst_n) begin
 								mult_reg_3x3[2] <= 0;
 								mult_reg_3x3[5] <= 0;
 							end else if (substate == 0) begin
-								mult_reg_3x3[2] <= memory_3x3[col + 2];
-								mult_reg_3x3[5] <= memory_3x3[col + 66];
+								mult_reg_3x3[2] <= memory_0[col + 2];
+								mult_reg_3x3[5] <= memory_1[col + 2];
 							end else begin
-								mult_reg_3x3[2] <= memory_3x3[col + 3];
-								mult_reg_3x3[5] <= memory_3x3[col + 67];
+								mult_reg_3x3[2] <= memory_0[col + 3];
+								mult_reg_3x3[5] <= memory_1[col + 3];
 							end
 						end
 					end
@@ -416,14 +405,14 @@ always @(posedge clk or negedge rst_n) begin
 					if (counter == 1) begin
 						substate <= !substate;
 					end
+				end else begin
+					state <= 5;
 				end
 			end
 			6 : begin
 				// output
 				if (!AWVALID && !WVALID) begin
-					awlen_reg   <= 0;
 					awaddr_reg  <= {row[5:1], col[5:1]} + 8192;
-					wdata_reg   <= temp;
 					awvalid_reg <= 1;
 				end
 				// ================
@@ -439,15 +428,14 @@ always @(posedge clk or negedge rst_n) begin
 					col        <= col + 2;
 					if (col == 62 && row == 62) begin
 						row   <= row + 2;
-						state <= 0;
-						out_valid_reg <= 1'b1;
+						state <= 15;
 					end else if (col == 62) begin
 						row   <= row + 2;
 						state <= 2;
-						mult_reg_3x3[1] <= memory_3x3[0];
-						mult_reg_3x3[2] <= memory_3x3[1];
-						mult_reg_3x3[4] <= memory_3x3[64];
-						mult_reg_3x3[5] <= memory_3x3[65];
+						mult_reg_3x3[1] <= memory_0[0];
+						mult_reg_3x3[2] <= memory_0[1];
+						mult_reg_3x3[4] <= memory_1[0];
+						mult_reg_3x3[5] <= memory_1[1];
 						mult_reg_3x3[0] <= 0;
 						mult_reg_3x3[3] <= 0;
 						mult_reg_3x3[6] <= 0;
@@ -457,13 +445,13 @@ always @(posedge clk or negedge rst_n) begin
 					end else begin
 						state <= 4;
 					end
+				end else begin
+					state <= 6;
 				end
 			end
 			9 : begin
 				// input
-				if (!arvalid_reg  && !rready_reg) begin
-					// $display("9-1");
-					arlen_reg <= 0;
+				if (!ARVALID  && !RREADY) begin
 					case (counter)
 						0 : begin
 							// (0, 0)
@@ -487,7 +475,6 @@ always @(posedge clk or negedge rst_n) begin
 						end
 						default: begin
 							araddr_reg <= 0;
-							arlen_reg <= 0;
 							arvalid_reg <= 0;
 						end
 					endcase
@@ -496,48 +483,44 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				if (ARREADY && arvalid_reg) begin
-					// $display("9-2");
         			arvalid_reg <= 0;
 					rready_reg  <= 1;
     			end
 
-				if (RVALID && rready_reg) begin
+				if (RVALID && RREADY) begin
 					case (counter)
 						0: begin 
 							mult_reg_5x5_0[4] <= RDATA[31:16];
-							memory_5x5_0[0] <= RDATA[31:16];
+							memory_0[0] <= RDATA[31:16];
 						end
 						1: begin 
 							mult_reg_5x5_1[4] <= RDATA[31:16];
-							memory_5x5_1[0] <= RDATA[31:16];
+							memory_1[0] <= RDATA[31:16];
 						end
 						2: begin
 							mult_reg_5x5_2[4] <= RDATA[31:16];
-							memory_5x5_2[0] <= RDATA[31:16];
+							memory_2[0] <= RDATA[31:16];
 						end
 						3: begin
 							mult_reg_5x5_3[4] <= RDATA[31:16];
-							memory_5x5_3[0] <= RDATA[31:16];
+							memory_3[0] <= RDATA[31:16];
 						end
 						default: mult_reg_5x5_0[7] <= 0;
 					endcase
-					// $display("9-x");
-					//read_data_reg <= RDATA[31:16];
-        			rready_reg    <= 0;
-
+        			rready_reg <= 0;
 					counter <= counter + 1;
 					if (counter == 3) begin
 						state <= 10;
 					end else begin
 						state <= 9;
 					end
+				end else begin
+					state <= 9;
 				end
 			end
 			10 : begin
 				// input
-				if (!arvalid_reg && !rready_reg) begin
-					// $display("10-1");
-					arlen_reg <= 0;
+				if (!ARVALID && !RREADY) begin
 					case (counter)
 						0 : begin
 							// (row+2, 0)
@@ -561,7 +544,6 @@ always @(posedge clk or negedge rst_n) begin
 						end
 						default: begin
 							araddr_reg <= 0;
-							arlen_reg <= 0;
 							arvalid_reg <= 0;
 						end
 					endcase
@@ -570,52 +552,48 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				if (ARREADY && arvalid_reg) begin
-					// $display("10-2");
         			arvalid_reg <= 0;
 					rready_reg  <= 1;
     			end
 
-				if (RVALID && rready_reg) begin
+				if (RVALID && RREADY) begin
 					case (counter)
 						0: begin 
 							mult_reg_5x5_0[7] <= RDATA[31:16];
-							memory_5x5_0[32] <= RDATA[31:16];
+							memory_0[32] <= RDATA[31:16];
 						end
 						1: begin 
 							mult_reg_5x5_1[7] <= RDATA[31:16];
-							memory_5x5_1[32] <= RDATA[31:16];
+							memory_1[32] <= RDATA[31:16];
 						end
 						2: begin
 							mult_reg_5x5_2[7] <= RDATA[31:16];
-							memory_5x5_2[32] <= RDATA[31:16];
+							memory_2[32] <= RDATA[31:16];
 						end
 						3: begin
 							mult_reg_5x5_3[7] <= RDATA[31:16];
-							memory_5x5_3[32] <= RDATA[31:16];
+							memory_3[32] <= RDATA[31:16];
 						end
 						default: mult_reg_5x5_0[7] <= 0;
 					endcase
 					if (row != 0) begin
 						case (counter)
 							0: begin 
-								memory_5x5_0[0] <= memory_5x5_0[32];
+								memory_0[0] <= memory_0[32];
 							end
 							1: begin
-								memory_5x5_1[0] <= memory_5x5_1[32];
+								memory_1[0] <= memory_1[32];
 							end
 							2: begin
-								memory_5x5_2[0] <= memory_5x5_2[32];
+								memory_2[0] <= memory_2[32];
 							end
 							3: begin
-								memory_5x5_3[0] <= memory_5x5_3[32];
+								memory_3[0] <= memory_3[32];
 							end
 							default: mult_reg_5x5_0[8] <= 0;
 						endcase
 					end
-					// $display("10-x");
-					//read_data_reg <= RDATA[31:16];
         			rready_reg  <= 0;
-
 					counter <= counter + 1;
 					if (counter != 3) begin
 						state <= 10;
@@ -624,13 +602,13 @@ always @(posedge clk or negedge rst_n) begin
 					end else begin
 						state <= 12;
 					end
+				end else begin
+					state <= 10;
 				end
 			end
 			11 : begin
 				// input
-				if (!arvalid_reg && !rready_reg) begin
-					// $display("11-1");
-					arlen_reg <= 0;
+				if (!ARVALID && !RREADY) begin
 					case (counter)
 						0 : begin
 							// (0, col+2)
@@ -654,7 +632,6 @@ always @(posedge clk or negedge rst_n) begin
 						end
 						default: begin
 							araddr_reg <= 0;
-							arlen_reg <= 0;
 							arvalid_reg <= 0;
 						end
 					endcase
@@ -663,48 +640,44 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				if (ARREADY && arvalid_reg) begin
-					// $display("11-2");
         			arvalid_reg <= 0;
 					rready_reg  <= 1;
     			end
 
-				if (RVALID && rready_reg) begin
+				if (RVALID && RREADY) begin
 					case (counter)
 						0: begin 
 							mult_reg_5x5_0[5] <= RDATA[31:16];
-							memory_5x5_0[col[5:1] + 1] <= RDATA[31:16];
+							memory_0[col[5:1] + 1] <= RDATA[31:16];
 						end
 						1: begin 
 							mult_reg_5x5_1[5] <= RDATA[31:16];
-							memory_5x5_1[col[5:1] + 1] <= RDATA[31:16];
+							memory_1[col[5:1] + 1] <= RDATA[31:16];
 						end
 						2: begin
 							mult_reg_5x5_2[5] <= RDATA[31:16];
-							memory_5x5_2[col[5:1] + 1] <= RDATA[31:16];
+							memory_2[col[5:1] + 1] <= RDATA[31:16];
 						end
 						3: begin
 							mult_reg_5x5_3[5] <= RDATA[31:16];
-							memory_5x5_3[col[5:1] + 1] <= RDATA[31:16];
+							memory_3[col[5:1] + 1] <= RDATA[31:16];
 						end
 						default: mult_reg_5x5_0[7] <= 0;
 					endcase
-					// $display("11-x");
-					//read_data_reg <= RDATA[31:16];
         			rready_reg <= 0;
-
 					counter <= counter + 1;
 					if (counter == 3) begin
 						state <= 12;
 					end else begin
 						state <= 11;
 					end
+				end else begin
+					state <= 11;
 				end
 			end
 			12 : begin
 				// input
-				if (!arvalid_reg && !rready_reg) begin
-					// $display("12-1");
-					arlen_reg <= 0;
+				if (!ARVALID && !RREADY) begin
 					case (counter)
 						0 : begin
 							// (row+2, col+2)
@@ -728,7 +701,6 @@ always @(posedge clk or negedge rst_n) begin
 						end
 						default: begin
 							araddr_reg <= 0;
-							arlen_reg <= 0;
 							arvalid_reg <= 0;
 						end
 					endcase
@@ -737,66 +709,61 @@ always @(posedge clk or negedge rst_n) begin
 				// ================
 				// control
 				if (ARREADY && arvalid_reg) begin
-					// $display("12-2");
         			arvalid_reg <= 0;
 					rready_reg  <= 1;
     			end
 
-				if (RVALID && rready_reg) begin
+				if (RVALID && RREADY) begin
 					case (counter)
 						0: begin 
 							mult_reg_5x5_0[8] <= RDATA[31:16];
-							memory_5x5_0[col[5:1] + 33] <= RDATA[31:16];
+							memory_0[col[5:1] + 33] <= RDATA[31:16];
 						end
 						1: begin
 							mult_reg_5x5_1[8] <= RDATA[31:16];
-							memory_5x5_1[col[5:1] + 33] <= RDATA[31:16];
+							memory_1[col[5:1] + 33] <= RDATA[31:16];
 						end
 						2: begin
 							mult_reg_5x5_2[8] <= RDATA[31:16];
-							memory_5x5_2[col[5:1] + 33] <= RDATA[31:16];
+							memory_2[col[5:1] + 33] <= RDATA[31:16];
 						end
 						3: begin
 							mult_reg_5x5_3[8] <= RDATA[31:16];
-							memory_5x5_3[col[5:1] + 33] <= RDATA[31:16];
+							memory_3[col[5:1] + 33] <= RDATA[31:16];
 						end
 						default: mult_reg_5x5_0[8] <= 0;
 					endcase
 					if (row != 0) begin
 						case (counter)
 							0: begin 
-								memory_5x5_0[col[5:1] + 1] <= memory_5x5_0[col[5:1] + 33];
+								memory_0[col[5:1] + 1] <= memory_0[col[5:1] + 33];
 							end
 							1: begin
-								memory_5x5_1[col[5:1] + 1] <= memory_5x5_1[col[5:1] + 33];
+								memory_1[col[5:1] + 1] <= memory_1[col[5:1] + 33];
 							end
 							2: begin
-								memory_5x5_2[col[5:1] + 1] <= memory_5x5_2[col[5:1] + 33];
+								memory_2[col[5:1] + 1] <= memory_2[col[5:1] + 33];
 							end
 							3: begin
-								memory_5x5_3[col[5:1] + 1] <= memory_5x5_3[col[5:1] + 33];
+								memory_3[col[5:1] + 1] <= memory_3[col[5:1] + 33];
 							end
 							default: mult_reg_5x5_0[8] <= 0;
 						endcase
 					end
-					// $display("12-x");
         			rready_reg <= 0;
-
 					counter <= counter + 1;
 					if (counter == 3) begin
 						state <= 13;
-						//rready_reg  <= 0;
-						//wvalid_reg <= 1;
 					end else begin
 						state <= 12;
 					end
+				end else begin
+					state <= 12;
 				end
 			end
 			13 : begin
 				// output
-				if (!awvalid_reg && !wvalid_reg) begin
-					// $display("13-1");
-					awlen_reg <= 0;
+				if (!AWVALID && !WVALID) begin
 					case (counter)
 						0 : begin
 							// (row, col)
@@ -806,41 +773,35 @@ always @(posedge clk or negedge rst_n) begin
 						1 : begin
 							// (row, col+1)
 							// output L0 [{row, col} + 1]
-							awaddr_reg <= {row, col} + 1 + 4096;
+							awaddr_reg <= {row, col} + 4097;
 						end
 						2 : begin
 							// (row+1, col)
 							// output L0 [{row, col} + 64]
-							awaddr_reg <= {row, col} + 64 + 4096;
+							awaddr_reg <= {row, col} + 4160;
 						end
 						3 : begin
 							// (row+1, col+1)
 							// output L0 [{row, col} + 65]
-							awaddr_reg <= {row, col} + 65 + 4096;
+							awaddr_reg <= {row, col} + 4161;
 						end
 						default: begin
 							awaddr_reg <= 0;
-							awlen_reg <= 0;
 							awvalid_reg <= 0;
 						end
 					endcase
 					awvalid_reg <= 1;
 					if (result > temp) temp <= result;
-					wdata_reg <= (result > 0) ? result : 0;
 				end
 				// ================
 				// control
-				if (AWREADY && awvalid_reg) begin
-					// $display("13-2");
+				if (AWREADY && AWVALID) begin
         			awvalid_reg <= 0;
 					wvalid_reg  <= 1;
-					//wdata_reg <= ((result + bias) > 0) ? result + bias : 0;
     			end
 
-				if (WREADY && wvalid_reg) begin
-					// $display("13-x");
+				if (WREADY && WVALID) begin
         			wvalid_reg <= 0;
-					//out_valid_reg <= 1;
 					if (counter == 3) begin
 						for (i = 0; i < 7; i = i + 3) begin
 							mult_reg_5x5_0[i] <= mult_reg_5x5_0[i + 1];
@@ -857,14 +818,14 @@ always @(posedge clk or negedge rst_n) begin
 							mult_reg_5x5_3[i + 2] <= 0;
 						end
 						if (row != 0 && col != 60) begin
-							mult_reg_5x5_0[2] <= memory_5x5_0[col[5:1] + 2];
-							mult_reg_5x5_0[5] <= memory_5x5_0[col[5:1] + 34];
-							mult_reg_5x5_1[2] <= memory_5x5_1[col[5:1] + 2];
-							mult_reg_5x5_1[5] <= memory_5x5_1[col[5:1] + 34];
-							mult_reg_5x5_2[2] <= memory_5x5_2[col[5:1] + 2];
-							mult_reg_5x5_2[5] <= memory_5x5_2[col[5:1] + 34];
-							mult_reg_5x5_3[2] <= memory_5x5_3[col[5:1] + 2];
-							mult_reg_5x5_3[5] <= memory_5x5_3[col[5:1] + 34];
+							mult_reg_5x5_0[2] <= memory_0[col[5:1] + 2];
+							mult_reg_5x5_0[5] <= memory_0[col[5:1] + 34];
+							mult_reg_5x5_1[2] <= memory_1[col[5:1] + 2];
+							mult_reg_5x5_1[5] <= memory_1[col[5:1] + 34];
+							mult_reg_5x5_2[2] <= memory_2[col[5:1] + 2];
+							mult_reg_5x5_2[5] <= memory_2[col[5:1] + 34];
+							mult_reg_5x5_3[2] <= memory_3[col[5:1] + 2];
+							mult_reg_5x5_3[5] <= memory_3[col[5:1] + 34];
 						end
 					end
 
@@ -874,38 +835,32 @@ always @(posedge clk or negedge rst_n) begin
 					end else begin
 						state <= 13;
 					end
+				end else begin
+					state <= 13;
 				end
 			end
 			14 : begin
 				// output
 				// output L1 [{row[5:1], col[5:1]}]
-				if (!awvalid_reg && !wvalid_reg) begin
-					// $display("14-1");
-					awlen_reg <= 0;
+				if (!AWVALID && !WVALID) begin
 					awaddr_reg <= {row[5:1], col[5:1]} + 8192;
-					wdata_reg <= temp;
 					awvalid_reg <= 1;
 				end 
 				// ================
 				// control
-				if (AWREADY && awvalid_reg) begin
-					// $display("14-2");
+				if (AWREADY && AWVALID) begin
         			awvalid_reg <= 0;
 					wvalid_reg  <= 1;
     			end
 
-				if (WREADY && wvalid_reg) begin
-					// $display("14-x");
-					//rready_reg <= 1;
+				if (WREADY && WVALID) begin
         			wvalid_reg <= 0;
 					temp <= 0;
-					//out_valid_reg <= 1;
 
 					col <= col + 2;
 					if (col == 62 && row == 62) begin
 						row <= row + 2;
-						out_valid_reg <= 1;
-						state <= 0;
+						state <= 15;
 					end else if (col == 62) begin
 						row <= row + 2;
 						if (row == 60) begin
@@ -913,43 +868,34 @@ always @(posedge clk or negedge rst_n) begin
 						end else begin
 							state <= 10;
 						end
-						mult_reg_5x5_0[1] <= memory_5x5_0[0];
-						mult_reg_5x5_0[2] <= memory_5x5_0[1];
-						mult_reg_5x5_0[4] <= memory_5x5_0[32];
-						mult_reg_5x5_0[5] <= memory_5x5_0[33];
+						mult_reg_5x5_0[1] <= memory_0[0];
+						mult_reg_5x5_0[2] <= memory_0[1];
+						mult_reg_5x5_0[4] <= memory_0[32];
+						mult_reg_5x5_0[5] <= memory_0[33];
 						mult_reg_5x5_0[0] <= 0;
 						mult_reg_5x5_0[3] <= 0;
 						mult_reg_5x5_0[6] <= 0;
-						mult_reg_5x5_1[1] <= memory_5x5_1[0];
-						mult_reg_5x5_1[2] <= memory_5x5_1[1];
-						mult_reg_5x5_1[4] <= memory_5x5_1[32];
-						mult_reg_5x5_1[5] <= memory_5x5_1[33];
+						mult_reg_5x5_1[1] <= memory_1[0];
+						mult_reg_5x5_1[2] <= memory_1[1];
+						mult_reg_5x5_1[4] <= memory_1[32];
+						mult_reg_5x5_1[5] <= memory_1[33];
 						mult_reg_5x5_1[0] <= 0;
 						mult_reg_5x5_1[3] <= 0;
 						mult_reg_5x5_1[6] <= 0;
-						mult_reg_5x5_2[1] <= memory_5x5_2[0];
-						mult_reg_5x5_2[2] <= memory_5x5_2[1];
-						mult_reg_5x5_2[4] <= memory_5x5_2[32];
-						mult_reg_5x5_2[5] <= memory_5x5_2[33];
+						mult_reg_5x5_2[1] <= memory_2[0];
+						mult_reg_5x5_2[2] <= memory_2[1];
+						mult_reg_5x5_2[4] <= memory_2[32];
+						mult_reg_5x5_2[5] <= memory_2[33];
 						mult_reg_5x5_2[0] <= 0;
 						mult_reg_5x5_2[3] <= 0;
 						mult_reg_5x5_2[6] <= 0;
-						mult_reg_5x5_3[1] <= memory_5x5_3[0];
-						mult_reg_5x5_3[2] <= memory_5x5_3[1];
-						mult_reg_5x5_3[4] <= memory_5x5_3[32];
-						mult_reg_5x5_3[5] <= memory_5x5_3[33];
+						mult_reg_5x5_3[1] <= memory_3[0];
+						mult_reg_5x5_3[2] <= memory_3[1];
+						mult_reg_5x5_3[4] <= memory_3[32];
+						mult_reg_5x5_3[5] <= memory_3[33];
 						mult_reg_5x5_3[0] <= 0;
 						mult_reg_5x5_3[3] <= 0;
 						mult_reg_5x5_3[6] <= 0;
-						
-						// if (row != 0) begin
-						// 	for (i = 0; i < 32; i=i+1) begin
-						// 		memory_5x5_0[i] <= memory_5x5_0[i+32];
-						// 		memory_5x5_1[i] <= memory_5x5_1[i+32];
-						// 		memory_5x5_2[i] <= memory_5x5_2[i+32];
-						// 		memory_5x5_3[i] <= memory_5x5_3[i+32];
-						// 	end
-						// end
 					end else if (col == 60 || row == 62) begin
 						state <= 13;
 					end else if (row == 0) begin
@@ -957,13 +903,17 @@ always @(posedge clk or negedge rst_n) begin
 					end else begin
 						state <= 12;
 					end
+				end else begin
+					state <= 14;
 				end
+			end
+			15 : begin
+				state <= 15;
 			end
 			default: begin
 				state <= 0;
 			end
 		endcase
-		// if (RVALID || WREADY) $display("s %d | %d | %d | %h,%h,%h,%h,%h,%h,%h,%h,%h", state, row, col, mult_reg_5x5_0[0], mult_reg_5x5_0[1], mult_reg_5x5_0[2], mult_reg_5x5_0[3], mult_reg_5x5_0[4], mult_reg_5x5_0[5], mult_reg_5x5_0[6], mult_reg_5x5_0[7], mult_reg_5x5_0[8]);
 
 	end
 end
